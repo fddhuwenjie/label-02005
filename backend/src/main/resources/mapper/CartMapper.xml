@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.mall.mapper.CartMapper">
+    <resultMap id="cartResultMap" type="Cart">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="productId" column="product_id"/>
+        <result property="quantity" column="quantity"/>
+        <result property="checked" column="checked"/>
+        <association property="product" javaType="Product">
+            <id property="id" column="p_id"/>
+            <result property="name" column="p_name"/>
+            <result property="price" column="p_price"/>
+            <result property="image" column="p_image"/>
+            <result property="stock" column="p_stock"/>
+        </association>
+    </resultMap>
+    <select id="findById" resultType="Cart">
+        SELECT * FROM cart WHERE id = #{id}
+    </select>
+    <select id="findByUserId" resultMap="cartResultMap">
+        SELECT c.*, p.id as p_id, p.name as p_name, p.price as p_price, p.image as p_image, p.stock as p_stock
+        FROM cart c LEFT JOIN product p ON c.product_id = p.id
+        WHERE c.user_id = #{userId} ORDER BY c.created_at DESC
+    </select>
+    <select id="findByUserAndProduct" resultType="Cart">
+        SELECT * FROM cart WHERE user_id = #{userId} AND product_id = #{productId}
+    </select>
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO cart (user_id, product_id, quantity) VALUES (#{userId}, #{productId}, #{quantity})
+    </insert>
+    <update id="updateQuantity">
+        UPDATE cart SET quantity = #{quantity} WHERE id = #{id}
+    </update>
+    <delete id="deleteById">
+        DELETE FROM cart WHERE id = #{id}
+    </delete>
+    <delete id="deleteByUserId">
+        DELETE FROM cart WHERE user_id = #{userId}
+    </delete>
+</mapper>

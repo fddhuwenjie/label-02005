@@ -1,0 +1,35 @@
+# Java / Maven
+backend/target/
+*.class
+*.jar
+*.war
+*.log
+.mvn/
+mvnw
+mvnw.cmd
+
+# IDE
+.idea/
+*.iml
+.vscode/
+*.swp
+*.swo
+.DS_Store
+
+# Node / Frontend
+frontend-user/node_modules/
+frontend-user/dist/
+frontend-admin/node_modules/
+frontend-admin/dist/
+frontend-mp/node_modules/
+frontend-mp/dist/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Docker
+mysql_data/
+
+# Env
+.env
+*.env.local
