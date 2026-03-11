@@ -9,4 +9,10 @@ public interface ProductMapper {
     List<Product> findByCategoryId(@Param("categoryId") Long categoryId);
     Product findById(@Param("id") Long id);
     List<Product> search(@Param("keyword") String keyword);
+    
+    /**
+     * 扣减库存并增加销量（原子操作，带库存校验防止超卖）
+     * @return 影响行数，0表示库存不足
+     */
+    int decreaseStock(@Param("id") Long id, @Param("quantity") Integer quantity);
 }

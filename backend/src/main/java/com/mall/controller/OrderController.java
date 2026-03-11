@@ -4,6 +4,7 @@ import com.mall.common.Result;
 import com.mall.entity.*;
 import com.mall.mapper.CartMapper;
 import com.mall.mapper.OrderMapper;
+import com.mall.mapper.ProductMapper;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,6 +26,7 @@ public class OrderController {
 
     private final OrderMapper orderMapper;
     private final CartMapper cartMapper;
+    private final ProductMapper productMapper;
 
     /**
      * 购物车下单：将购物车中所有商品生成一个订单，然后清空购物车
@@ -37,6 +39,29 @@ public class OrderController {
         if (cartItems == null || cartItems.isEmpty()) {
             log.warn("下单失败: userId={}, 原因=购物车为空", user.getId());
             return Result.error("购物车为空，无法下单");
+        }
+
+        // 第一步：校验所有商品库存是否充足
+        for (Cart item : cartItems) {
+            Product product = productMapper.findById(item.getProductId());
+            if (product == null) {
+                log.warn("下单失败: productId={} 不存在", item.getProductId());
+                return Result.error("商品不存在: " + item.getProductId());
+            }
+            if (product.getStock() < item.getQuantity()) {
+                log.warn("下单失败: productId={}, 库存不足, stock={}, requested={}", 
+                        item.getProductId(), product.getStock(), item.getQuantity());
+                return Result.error("商品 [" + product.getName() + "] 库存不足，当前库存: " + product.getStock());
+            }
+        }
+
+        // 第二步：扣减库存（使用乐观锁防止超卖）
+        for (Cart item : cartItems) {
+            int affected = productMapper.decreaseStock(item.getProductId(), item.getQuantity());
+            if (affected == 0) {
+                log.warn("下单失败: productId={} 库存扣减失败（可能已被其他订单抢购）", item.getProductId());
+                return Result.error("商品库存不足，请刷新后重试");
+            }
         }
 
         BigDecimal totalAmount = BigDecimal.ZERO;

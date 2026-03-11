@@ -13,4 +13,9 @@
     <select id="search" resultType="Product">
         SELECT * FROM product WHERE name LIKE CONCAT('%', #{keyword}, '%') ORDER BY sales DESC
     </select>
+    <update id="decreaseStock">
+        UPDATE product 
+        SET stock = stock - #{quantity}, sales = sales + #{quantity}
+        WHERE id = #{id} AND stock >= #{quantity}
+    </update>
 </mapper>

@@ -3,6 +3,7 @@ package com.mall.controller;
 import com.mall.common.Result;
 import com.mall.dto.CartDTO;
 import com.mall.entity.Cart;
+import com.mall.entity.Product;
 import com.mall.entity.User;
 import com.mall.mapper.CartMapper;
 import com.mall.mapper.ProductMapper;
@@ -43,14 +44,25 @@ public class CartController {
     public Result<?> add(@Valid @RequestBody CartDTO dto, HttpSession session) {
         User user = (User) session.getAttribute("user");
         log.info("添加商品到购物车: userId={}, productId={}, quantity={}", user.getId(), dto.getProductId(), dto.getQuantity());
-        if (productMapper.findById(dto.getProductId()) == null) {
+        
+        Product product = productMapper.findById(dto.getProductId());
+        if (product == null) {
             log.warn("添加购物车失败: productId={} 不存在", dto.getProductId());
             return Result.error("商品不存在");
         }
+        
         Cart existing = cartMapper.findByUserAndProduct(user.getId(), dto.getProductId());
+        int totalQuantity = dto.getQuantity() + (existing != null ? existing.getQuantity() : 0);
+        
+        if (product.getStock() < totalQuantity) {
+            log.warn("添加购物车失败: productId={}, 库存不足, stock={}, requested={}", 
+                    dto.getProductId(), product.getStock(), totalQuantity);
+            return Result.error("商品库存不足，当前库存: " + product.getStock());
+        }
+        
         if (existing != null) {
-            cartMapper.updateQuantity(existing.getId(), existing.getQuantity() + dto.getQuantity());
-            log.info("购物车商品数量累加: cartId={}, newQuantity={}", existing.getId(), existing.getQuantity() + dto.getQuantity());
+            cartMapper.updateQuantity(existing.getId(), totalQuantity);
+            log.info("购物车商品数量累加: cartId={}, newQuantity={}", existing.getId(), totalQuantity);
         } else {
             Cart cart = new Cart();
             cart.setUserId(user.getId());
@@ -82,6 +94,18 @@ public class CartController {
             log.warn("越权操作购物车: userId={}, cartId={}, ownerId={}", user.getId(), id, cart.getUserId());
             return Result.error("无权操作他人的购物车");
         }
+        
+        Product product = productMapper.findById(cart.getProductId());
+        if (product == null) {
+            log.warn("更新购物车失败: productId={} 不存在", cart.getProductId());
+            return Result.error("商品不存在");
+        }
+        if (product.getStock() < dto.getQuantity()) {
+            log.warn("更新购物车失败: productId={}, 库存不足, stock={}, requested={}", 
+                    cart.getProductId(), product.getStock(), dto.getQuantity());
+            return Result.error("商品库存不足，当前库存: " + product.getStock());
+        }
+        
         cartMapper.updateQuantity(id, dto.getQuantity());
         log.info("购物车数量更新: cartId={}, quantity={}", id, dto.getQuantity());
         return Result.ok(null);
