@@ -91,13 +91,13 @@ INSERT IGNORE INTO category (name, icon, sort_order) VALUES
 ('图书文具', '📚', 7), ('运动户外', '⚽', 8);
 
 INSERT IGNORE INTO product (name, description, price, original_price, image, category_id, stock, sales) VALUES
-('iPhone 15 Pro Max 256GB', '苹果最新旗舰手机，A17 Pro芯片，钛金属设计', 9999.00, 10999.00, 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=400&h=400&fit=crop', 1, 100, 2580),
-('MacBook Pro 14英寸 M3', '强劲性能，超长续航，Liquid Retina XDR显示屏', 14999.00, 16999.00, 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=400&h=400&fit=crop', 2, 50, 1230),
-('华为Mate 60 Pro', '麒麟芯片回归，卫星通话，超强影像系统', 6999.00, 7999.00, 'https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=400&h=400&fit=crop', 1, 200, 5680),
-('索尼WH-1000XM5头戴式耳机', '行业领先降噪，30小时续航，高解析度音频', 2499.00, 2999.00, 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&h=400&fit=crop', 1, 150, 890),
-('Nike Air Max 270', '经典气垫跑鞋，舒适透气，时尚百搭', 899.00, 1299.00, 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400&h=400&fit=crop', 4, 300, 4520),
-('兰蔻小黑瓶精华液', '肌底修护精华，改善肌肤状态，焕发光彩', 760.00, 950.00, 'https://images.unsplash.com/photo-1571781926291-c477ebfd024b?w=400&h=400&fit=crop', 5, 500, 8900),
-('三只松鼠坚果大礼包', '精选多种坚果，新鲜美味，送礼佳品', 128.00, 199.00, 'https://images.unsplash.com/photo-1536816579748-4ecb3f03d72a?w=400&h=400&fit=crop', 6, 1000, 15600);
+('iPhone 15 Pro Max 256GB', '苹果最新旗舰手机，A17 Pro芯片，钛金属设计', 9999.00, 10999.00, 'https://images.unsplash.com/photo-1695048133142-1a20484d2569?w=400&h=400&fit=crop', 1, 7, 2580),
+('MacBook Pro 14英寸 M3', '强劲性能，超长续航，Liquid Retina XDR显示屏', 14999.00, 16999.00, 'https://images.unsplash.com/photo-1517336714731-489689fd1ca8?w=400&h=400&fit=crop', 2, 8, 1230),
+('华为Mate 60 Pro', '麒麟芯片回归，卫星通话，超强影像系统', 6999.00, 7999.00, 'https://images.unsplash.com/photo-1598327105666-5b89351aff97?w=400&h=400&fit=crop', 1, 10, 5680),
+('索尼WH-1000XM5头戴式耳机', '行业领先降噪，30小时续航，高解析度音频', 2499.00, 2999.00, 'https://images.unsplash.com/photo-1505740420928-5e560c06d30e?w=400&h=400&fit=crop', 1, 5, 890),
+('Nike Air Max 270', '经典气垫跑鞋，舒适透气，时尚百搭', 899.00, 1299.00, 'https://images.unsplash.com/photo-1542291026-7eec264c27ff?w=400&h=400&fit=crop', 4, 4, 4520),
+('兰蔻小黑瓶精华液', '肌底修护精华，改善肌肤状态，焕发光彩', 760.00, 950.00, 'https://images.unsplash.com/photo-1571781926291-c477ebfd024b?w=400&h=400&fit=crop', 5, 2, 8900),
+('三只松鼠坚果大礼包', '精选多种坚果，新鲜美味，送礼佳品', 128.00, 199.00, 'https://images.unsplash.com/photo-1536816579748-4ecb3f03d72a?w=400&h=400&fit=crop', 6, 1, 15600);
 
 INSERT IGNORE INTO comment (user_id, product_id, content, rating) VALUES
 (2, 1, '手机非常好用，拍照效果很棒！', 5),
