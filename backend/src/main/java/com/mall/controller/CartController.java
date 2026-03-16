@@ -57,7 +57,7 @@ public class CartController {
         if (product.getStock() < totalQuantity) {
             log.warn("添加购物车失败: productId={}, 库存不足, stock={}, requested={}", 
                     dto.getProductId(), product.getStock(), totalQuantity);
-            return Result.error("商品库存不足，当前库存: " + product.getStock());
+            return Result.error("库存不足，无法添加。当前库存仅剩 " + product.getStock() + " 件");
         }
         
         if (existing != null) {
@@ -103,7 +103,7 @@ public class CartController {
         if (product.getStock() < dto.getQuantity()) {
             log.warn("更新购物车失败: productId={}, 库存不足, stock={}, requested={}", 
                     cart.getProductId(), product.getStock(), dto.getQuantity());
-            return Result.error("商品库存不足，当前库存: " + product.getStock());
+            return Result.error("库存不足，无法修改数量。当前库存仅剩 " + product.getStock() + " 件");
         }
         
         cartMapper.updateQuantity(id, dto.getQuantity());

@@ -51,7 +51,7 @@ public class OrderController {
             if (product.getStock() < item.getQuantity()) {
                 log.warn("下单失败: productId={}, 库存不足, stock={}, requested={}", 
                         item.getProductId(), product.getStock(), item.getQuantity());
-                return Result.error("商品 [" + product.getName() + "] 库存不足，当前库存: " + product.getStock());
+                return Result.error("库存不足，无法下单。商品「" + product.getName() + "」仅剩 " + product.getStock() + " 件");
             }
         }
 
@@ -60,7 +60,7 @@ public class OrderController {
             int affected = productMapper.decreaseStock(item.getProductId(), item.getQuantity());
             if (affected == 0) {
                 log.warn("下单失败: productId={} 库存扣减失败（可能已被其他订单抢购）", item.getProductId());
-                return Result.error("商品库存不足，请刷新后重试");
+                return Result.error("库存不足，商品已被其他用户抢购，请刷新页面重试");
             }
         }
 

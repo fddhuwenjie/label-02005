@@ -81,8 +81,12 @@ const changeQty = async (item, delta) => {
   const newQty = item.quantity + delta
   if (newQty < 1) return
   try {
-    await api.updateCart(item.id, newQty)
-    item.quantity = newQty
+    const res = await api.updateCart(item.id, newQty)
+    if (res.data.code === 200) {
+      item.quantity = newQty
+    } else {
+      toast.error(res.data.msg || '更新数量失败')
+    }
   } catch (e) {
     toast.error('更新数量失败')
   }
