@@ -17,11 +17,31 @@
               <div class="item-name">{{ item.productName }}</div>
               <div class="item-detail">¥{{ item.price }} × {{ item.quantity }}</div>
             </div>
-            <button class="btn btn-outline btn-sm" @click="openComment(item)">评价</button>
+            <button v-if="order.status === 3" class="btn btn-outline btn-sm" @click="openComment(item)">评价</button>
           </div>
         </div>
         <div class="order-footer">
-          合计：<span class="order-total">¥{{ order.totalAmount }}</span>
+          <!-- 金额明细 -->
+          <div class="amount-block">
+            <div v-if="hasDiscount(order)" class="amount-line muted">
+              商品总价：¥{{ formatMoney(order.originalAmount) }}
+            </div>
+            <div v-if="hasDiscount(order)" class="amount-line discount">
+              优惠券抵扣：-¥{{ formatMoney(order.discountAmount) }}
+            </div>
+            <div class="amount-line">
+              合计：<span class="order-total">¥{{ formatMoney(order.totalAmount) }}</span>
+            </div>
+          </div>
+          <!-- 操作按钮 -->
+          <div class="order-actions">
+            <template v-if="order.status === 0">
+              <button class="btn btn-outline btn-sm" :disabled="actingId === order.id"
+                      @click="cancelOrder(order)">取消订单</button>
+              <button class="btn btn-primary btn-sm" :disabled="actingId === order.id"
+                      @click="payOrder(order)">立即支付</button>
+            </template>
+          </div>
         </div>
       </div>
     </div>
@@ -62,6 +82,7 @@ import toast from '../utils/toast'
 
 const orders = ref([])
 const loading = ref(true)
+const actingId = ref(null)
 
 const showCommentModal = ref(false)
 const commentTarget = ref(null)
@@ -72,8 +93,13 @@ const submitting = ref(false)
 const statusMap = { 0: '待付款', 1: '已付款', 2: '已发货', 3: '已完成', 4: '已取消' }
 const statusText = (s) => statusMap[s] || '未知'
 const formatTime = (t) => t ? new Date(t).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : ''
+const formatMoney = (v) => Number(v || 0).toFixed(2)
+/** 是否有优惠券抵扣 */
+const hasDiscount = (order) => Number(order?.discountAmount || 0) > 0
 
-onMounted(async () => {
+/** 加载订单 */
+const loadOrders = async () => {
+  loading.value = true
   try {
     const res = await api.getOrders()
     orders.value = res.data.code === 200 ? (res.data.data || []) : []
@@ -82,7 +108,46 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
+
+onMounted(loadOrders)
+
+/** 支付订单：成功后核销优惠券 */
+const payOrder = async (order) => {
+  actingId.value = order.id
+  try {
+    const res = await api.payOrder(order.id)
+    if (res.data.code === 200) {
+      toast.success('支付成功')
+      await loadOrders()
+    } else {
+      toast.error(res.data.msg || '支付失败')
+    }
+  } catch (e) {
+    toast.error(e.response?.data?.msg || '支付失败，请重试')
+  } finally {
+    actingId.value = null
+  }
+}
+
+/** 取消订单：自动退回优惠券 */
+const cancelOrder = async (order) => {
+  if (!confirm('确认取消该订单？')) return
+  actingId.value = order.id
+  try {
+    const res = await api.cancelOrder(order.id)
+    if (res.data.code === 200) {
+      toast.success('订单已取消')
+      await loadOrders()
+    } else {
+      toast.error(res.data.msg || '取消失败')
+    }
+  } catch (e) {
+    toast.error(e.response?.data?.msg || '取消失败，请重试')
+  } finally {
+    actingId.value = null
+  }
+}
 
 /** 打开评价弹窗 */
 const openComment = (item) => {
@@ -138,8 +203,12 @@ const submitComment = async () => {
 .item-name { font-size: 14px; color: #333; }
 .item-detail { font-size: 13px; color: #999; margin-top: 4px; }
 .btn-sm { padding: 6px 16px; font-size: 12px; }
-.order-footer { margin-top: 16px; padding-top: 12px; border-top: 1px solid #f0f0f0; text-align: right; font-size: 14px; color: #666; }
+.order-footer { margin-top: 16px; padding-top: 12px; border-top: 1px solid #f0f0f0; display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; }
+.amount-block { display: flex; flex-direction: column; gap: 3px; align-items: flex-end; flex: 1; font-size: 13px; color: #666; }
+.amount-line.muted { color: #999; }
+.amount-line.discount { color: #ff5000; }
 .order-total { color: #ff5000; font-size: 20px; font-weight: bold; }
+.order-actions { display: flex; gap: 8px; }
 .empty { text-align: center; padding: 80px; }
 .empty p { color: #999; margin-bottom: 24px; }
 .loading-text { text-align: center; color: #999; padding: 80px; }

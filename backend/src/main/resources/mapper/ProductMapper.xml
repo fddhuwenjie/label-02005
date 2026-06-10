@@ -18,4 +18,10 @@
         SET stock = stock - #{quantity}, sales = sales + #{quantity}
         WHERE id = #{id} AND stock >= #{quantity}
     </update>
+    <update id="increaseStock">
+        UPDATE product
+        SET stock = stock + #{quantity},
+            sales = GREATEST(sales - #{quantity}, 0)
+        WHERE id = #{id}
+    </update>
 </mapper>

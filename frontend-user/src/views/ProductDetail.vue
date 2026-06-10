@@ -25,6 +25,42 @@
       </div>
     </div>
 
+    <!-- 可领取优惠券（专属活动入口） -->
+    <div v-if="claimableCoupons.length" class="coupon-section card">
+      <div class="coupon-section-header">
+        <h3>领券中心</h3>
+        <router-link v-if="currentUserId" to="/my-coupons" class="link-more">我的优惠券 →</router-link>
+      </div>
+      <div class="coupon-grid">
+        <div v-for="c in claimableCoupons" :key="c.id" class="claim-card"
+             :class="{ 'claim-card-disabled': claimedIds.includes(c.id) }">
+          <div class="claim-left">
+            <div class="claim-value">
+              <template v-if="c.type === 1">
+                <span class="symbol">¥</span>
+                <span class="num">{{ formatValue(c.value) }}</span>
+              </template>
+              <template v-else>
+                <span class="num">{{ formatValue(c.value) }}</span>
+                <span class="symbol">折</span>
+              </template>
+            </div>
+            <div class="claim-min">满 ¥{{ formatValue(c.minAmount) }} 可用</div>
+          </div>
+          <div class="claim-mid">
+            <div class="claim-name">{{ c.name }}</div>
+            <div class="claim-time">至 {{ formatDate(c.endTime) }} 截止</div>
+            <div class="claim-stock">剩余 {{ Math.max(0, (c.totalCount || 0) - (c.issuedCount || 0)) }} 张</div>
+          </div>
+          <button class="btn-claim"
+                  :disabled="claimedIds.includes(c.id) || claiming === c.id"
+                  @click="claimCoupon(c)">
+            {{ claimedIds.includes(c.id) ? '已领取' : (claiming === c.id ? '领取中...' : '领取') }}
+          </button>
+        </div>
+      </div>
+    </div>
+
     <!-- 评论区（只读 + 删除自己的） -->
     <div class="comments-section card">
       <h3>商品评价 ({{ comments.length }})</h3>
@@ -60,6 +96,65 @@ const comments = ref([])
 const currentUserId = ref(null)
 const addingCart = ref(false)
 
+// 可领取优惠券与领取状态
+const claimableCoupons = ref([])
+const claimedIds = ref([])
+const claiming = ref(null)
+
+/** 加载可领取的优惠券列表（自动发放类型） */
+const loadClaimableCoupons = async () => {
+  try {
+    const res = await api.getClaimableCoupons()
+    claimableCoupons.value = res.data.code === 200 ? (res.data.data || []) : []
+  } catch (e) {
+    claimableCoupons.value = []
+  }
+}
+
+/** 加载用户已领过的优惠券（用于禁用已领按钮） */
+const loadClaimed = async () => {
+  if (!currentUserId.value) return
+  try {
+    const res = await api.getMyCoupons()
+    if (res.data.code === 200) {
+      claimedIds.value = (res.data.data || []).map(uc => uc.couponId)
+    }
+  } catch (e) { /* ignore */ }
+}
+
+/** 领取优惠券（每张券每人限领一次） */
+const claimCoupon = async (c) => {
+  if (!currentUserId.value) {
+    toast.warning('请先登录')
+    return
+  }
+  claiming.value = c.id
+  try {
+    const res = await api.claimCoupon(c.id)
+    if (res.data.code === 200) {
+      toast.success('领取成功')
+      claimedIds.value.push(c.id)
+      // 库存计数本地 +1
+      c.issuedCount = (c.issuedCount || 0) + 1
+    } else {
+      toast.error(res.data.msg || '领取失败')
+    }
+  } catch (e) {
+    toast.error(e.response?.data?.msg || '领取失败，请重试')
+  } finally {
+    claiming.value = null
+  }
+}
+
+/** 数值格式化：去除多余 0 */
+const formatValue = (v) => {
+  if (v === null || v === undefined) return '0'
+  const n = Number(v)
+  return Number.isInteger(n) ? n.toString() : n.toFixed(2).replace(/0+$/, '').replace(/\.$/, '')
+}
+/** 日期格式化 */
+const formatDate = (t) => t ? new Date(t).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' }) : ''
+
 /** 加载商品评论列表 */
 const loadComments = async () => {
   try {
@@ -94,6 +189,8 @@ onMounted(async () => {
   }
   await loadComments()
   await checkLogin()
+  await loadClaimableCoupons()
+  await loadClaimed()
 })
 
 /** 加入购物车 */
@@ -155,4 +252,26 @@ const deleteComment = async (id) => {
 .btn-delete-comment:hover { text-decoration: underline; }
 .empty { text-align: center; color: #999; padding: 32px; }
 .loading-text { text-align: center; color: #999; padding: 80px; font-size: 15px; }
+
+/* 优惠券领取区域 */
+.coupon-section { padding: 24px 28px; margin-bottom: 24px; }
+.coupon-section-header { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+.coupon-section-header h3 { font-size: 18px; color: #222; }
+.link-more { color: #ff5000; font-size: 13px; text-decoration: none; }
+.link-more:hover { text-decoration: underline; }
+.coupon-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(320px, 1fr)); gap: 12px; }
+.claim-card { display: flex; align-items: stretch; background: linear-gradient(135deg, #fff5f0, #ffe6d8); border: 1px dashed #ffb38a; border-radius: 8px; overflow: hidden; min-height: 96px; }
+.claim-card-disabled { opacity: 0.55; }
+.claim-left { width: 110px; flex-shrink: 0; padding: 10px; display: flex; flex-direction: column; justify-content: center; align-items: center; border-right: 1px dashed #ffb38a; color: #ff5000; }
+.claim-value { display: flex; align-items: baseline; line-height: 1; }
+.claim-value .symbol { font-size: 16px; font-weight: 500; }
+.claim-value .num { font-size: 28px; font-weight: bold; margin: 0 2px; }
+.claim-min { margin-top: 4px; font-size: 12px; color: #b8642a; text-align: center; }
+.claim-mid { flex: 1; padding: 10px 14px; display: flex; flex-direction: column; justify-content: center; gap: 3px; }
+.claim-name { font-size: 14px; font-weight: 600; color: #333; }
+.claim-time { font-size: 12px; color: #999; }
+.claim-stock { font-size: 12px; color: #b8642a; }
+.btn-claim { width: 70px; flex-shrink: 0; border: none; background: #ff5000; color: #fff; font-size: 14px; font-weight: 600; cursor: pointer; transition: background 0.2s; }
+.btn-claim:hover:not(:disabled) { background: #e64600; }
+.btn-claim:disabled { background: #cccccc; cursor: not-allowed; }
 </style>
