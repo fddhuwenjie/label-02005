@@ -11,16 +11,13 @@ import java.util.List;
 @Data
 public class OrderInfo {
     private Long id;
-    /** 订单编号 */
     private String orderNo;
-    /** 用户ID */
     private Long userId;
-    /** 订单总金额 */
     private BigDecimal totalAmount;
-    /** 订单状态：0-待付款 1-已付款 2-已发货 3-已完成 4-已取消 */
+    private BigDecimal discountAmount;
+    private BigDecimal payAmount;
+    private Long couponId;
     private Integer status;
-    /** 创建时间 */
     private LocalDateTime createdAt;
-    /** 订单明细（查询时填充） */
     private List<OrderItem> items;
 }
