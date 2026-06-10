@@ -7,8 +7,7 @@ const api = axios.create({
   withCredentials: true
 })
 
-/** 需要登录才能访问的接口路径，401 时自动提示并跳转登录 */
-const authPaths = ['/cart/', '/order/', '/comment/add', '/comment/delete', '/user/update']
+const authPaths = ['/cart/', '/order/', '/comment/add', '/comment/delete', '/user/update', '/coupon/my', '/coupon/usable', '/coupon/receive', '/coupon/received', '/coupon/calculate', '/admin/']
 
 api.interceptors.response.use(
   (response) => response,
@@ -47,8 +46,23 @@ export default {
   getComments: (productId) => api.get(`/comment/list/${productId}`),
   addComment: (data) => api.post('/comment/add', data),
   deleteComment: (id) => api.delete(`/comment/delete/${id}`),
-  checkout: () => api.post('/order/checkout'),
+  checkout: (userCouponId) => api.post('/order/checkout', null, { params: { userCouponId } }),
   getOrders: () => api.get('/order/list'),
   getOrderDetail: (id) => api.get(`/order/detail/${id}`),
-  hasPurchased: (productId) => api.get(`/order/hasPurchased/${productId}`)
+  hasPurchased: (productId) => api.get(`/order/hasPurchased/${productId}`),
+  payOrder: (id) => api.post(`/order/pay/${id}`),
+  cancelOrder: (id) => api.post(`/order/cancel/${id}`),
+
+  getAvailableCoupons: () => api.get('/coupon/available'),
+  getMyCoupons: (status) => api.get('/coupon/my', { params: { status } }),
+  getUsableCoupons: (amount) => api.get('/coupon/usable', { params: { amount } }),
+  receiveCoupon: (id) => api.post(`/coupon/receive/${id}`),
+  hasReceivedCoupon: (couponId) => api.get(`/coupon/received/${couponId}`),
+  calculateDiscount: (userCouponId, amount) => api.post('/coupon/calculate', null, { params: { userCouponId, amount } }),
+
+  getAdminCoupons: () => api.get('/admin/coupon/list'),
+  getAdminCouponDetail: (id) => api.get(`/admin/coupon/detail/${id}`),
+  createCoupon: (data) => api.post('/admin/coupon/create', data),
+  updateCouponStatus: (id, status) => api.put(`/admin/coupon/status/${id}`, null, { params: { status } }),
+  grantCoupon: (data) => api.post('/admin/coupon/grant', data)
 }

@@ -54,7 +54,10 @@ CREATE TABLE IF NOT EXISTS `order_info` (
     id BIGINT PRIMARY KEY AUTO_INCREMENT,
     order_no VARCHAR(64) NOT NULL UNIQUE,
     user_id BIGINT NOT NULL,
-    total_amount DECIMAL(10,2) NOT NULL,
+    total_amount DECIMAL(10,2) NOT NULL COMMENT '商品总金额',
+    discount_amount DECIMAL(10,2) DEFAULT 0 COMMENT '优惠金额',
+    pay_amount DECIMAL(10,2) NOT NULL COMMENT '实付金额',
+    user_coupon_id BIGINT COMMENT '使用的用户优惠券ID',
     status INT DEFAULT 0 COMMENT '0-待付款 1-已付款 2-已发货 3-已完成 4-已取消',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
@@ -79,6 +82,45 @@ CREATE TABLE IF NOT EXISTS comment (
     content TEXT NOT NULL,
     rating INT DEFAULT 5,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 优惠券模板表
+CREATE TABLE IF NOT EXISTS coupon (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    name VARCHAR(100) NOT NULL COMMENT '优惠券名称',
+    type TINYINT NOT NULL COMMENT '类型：1-满减券 2-折扣券',
+    value DECIMAL(10,2) NOT NULL COMMENT '面额（满减券）或折扣率（折扣券，如0.8表示8折）',
+    min_amount DECIMAL(10,2) NOT NULL DEFAULT 0 COMMENT '使用门槛（最低消费金额）',
+    total_count INT NOT NULL COMMENT '发放总量',
+    received_count INT NOT NULL DEFAULT 0 COMMENT '已领取数量',
+    used_count INT NOT NULL DEFAULT 0 COMMENT '已使用数量',
+    start_time DATETIME NOT NULL COMMENT '有效期开始时间',
+    end_time DATETIME NOT NULL COMMENT '有效期结束时间',
+    receive_type TINYINT NOT NULL DEFAULT 1 COMMENT '领取方式：1-手动发放 2-全站自动领取',
+    status TINYINT NOT NULL DEFAULT 1 COMMENT '状态：0-禁用 1-启用',
+    version INT NOT NULL DEFAULT 0 COMMENT '乐观锁版本号',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- 用户优惠券表
+CREATE TABLE IF NOT EXISTS user_coupon (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL COMMENT '用户ID',
+    coupon_id BIGINT NOT NULL COMMENT '优惠券模板ID',
+    coupon_name VARCHAR(100) NOT NULL COMMENT '优惠券名称（冗余）',
+    type TINYINT NOT NULL COMMENT '类型：1-满减券 2-折扣券',
+    value DECIMAL(10,2) NOT NULL COMMENT '面额或折扣率',
+    min_amount DECIMAL(10,2) NOT NULL DEFAULT 0 COMMENT '使用门槛',
+    status TINYINT NOT NULL DEFAULT 0 COMMENT '状态：0-未使用 1-已使用 2-已过期',
+    order_id BIGINT COMMENT '使用的订单ID',
+    receive_time DATETIME NOT NULL COMMENT '领取时间',
+    use_time DATETIME COMMENT '使用时间',
+    expire_time DATETIME NOT NULL COMMENT '过期时间',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    INDEX idx_user_id (user_id),
+    INDEX idx_coupon_id (coupon_id),
+    INDEX idx_user_coupon (user_id, coupon_id)
 );
 
 -- 插入测试用户（密码为 123456 的 BCrypt 加密值）

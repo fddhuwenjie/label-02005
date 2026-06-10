@@ -11,6 +11,7 @@ public interface OrderMapper {
     List<OrderInfo> findByUserId(@Param("userId") Long userId);
     OrderInfo findById(@Param("id") Long id);
     List<OrderItem> findItemsByOrderId(@Param("orderId") Long orderId);
-    /** 检查用户是否购买过某商品 */
     int countByUserAndProduct(@Param("userId") Long userId, @Param("productId") Long productId);
+    int updateStatus(@Param("id") Long id, @Param("status") Integer status);
+    Long findUserCouponIdByOrderId(@Param("orderId") Long orderId);
 }

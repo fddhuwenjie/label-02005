@@ -1,0 +1,89 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.mall.mapper.UserCouponMapper">
+
+    <resultMap id="userCouponResultMap" type="UserCoupon">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="couponId" column="coupon_id"/>
+        <result property="couponName" column="coupon_name"/>
+        <result property="type" column="type"/>
+        <result property="value" column="value"/>
+        <result property="minAmount" column="min_amount"/>
+        <result property="status" column="status"/>
+        <result property="orderId" column="order_id"/>
+        <result property="receiveTime" column="receive_time"/>
+        <result property="useTime" column="use_time"/>
+        <result property="expireTime" column="expire_time"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <select id="findById" resultMap="userCouponResultMap">
+        SELECT * FROM user_coupon WHERE id = #{id}
+    </select>
+
+    <select id="findByUserId" resultMap="userCouponResultMap">
+        SELECT * FROM user_coupon WHERE user_id = #{userId} ORDER BY created_at DESC
+    </select>
+
+    <select id="findByUserIdAndStatus" resultMap="userCouponResultMap">
+        SELECT * FROM user_coupon
+        WHERE user_id = #{userId} AND status = #{status}
+        ORDER BY created_at DESC
+    </select>
+
+    <select id="findByUserIdAndCouponId" resultMap="userCouponResultMap">
+        SELECT * FROM user_coupon WHERE user_id = #{userId} AND coupon_id = #{couponId} LIMIT 1
+    </select>
+
+    <select id="findAvailableByUserId" resultMap="userCouponResultMap">
+        SELECT uc.*
+        FROM user_coupon uc
+        INNER JOIN coupon c ON uc.coupon_id = c.id
+        WHERE uc.user_id = #{userId}
+          AND uc.status = 0
+          AND c.min_amount &lt;= #{amount}
+          AND uc.expire_time &gt;= NOW()
+          AND c.status = 1
+        ORDER BY
+            CASE c.type
+                WHEN 1 THEN c.value
+                WHEN 2 THEN #{amount} * (1 - c.value)
+            END DESC,
+            uc.expire_time ASC
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO user_coupon (user_id, coupon_id, coupon_name, type, value, min_amount,
+                                 status, receive_time, expire_time)
+        VALUES (#{userId}, #{couponId}, #{couponName}, #{type}, #{value}, #{minAmount},
+                0, #{receiveTime}, #{expireTime})
+    </insert>
+
+    <update id="updateStatus">
+        UPDATE user_coupon SET status = #{status} WHERE id = #{id}
+    </update>
+
+    <update id="useCoupon">
+        UPDATE user_coupon
+        SET status = 1, order_id = #{orderId}, use_time = NOW()
+        WHERE id = #{id} AND status = 0
+    </update>
+
+    <update id="returnCoupon">
+        UPDATE user_coupon
+        SET status = 0, order_id = NULL, use_time = NULL
+        WHERE id = #{id} AND status = 1
+    </update>
+
+    <select id="countByUserIdAndCouponId" resultType="int">
+        SELECT COUNT(*) FROM user_coupon WHERE user_id = #{userId} AND coupon_id = #{couponId}
+    </select>
+
+    <update id="expireCoupons">
+        UPDATE user_coupon
+        SET status = 2
+        WHERE status = 0 AND expire_time &lt; NOW()
+    </update>
+
+</mapper>

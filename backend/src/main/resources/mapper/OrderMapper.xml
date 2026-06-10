@@ -6,6 +6,9 @@
         <result property="orderNo" column="order_no"/>
         <result property="userId" column="user_id"/>
         <result property="totalAmount" column="total_amount"/>
+        <result property="discountAmount" column="discount_amount"/>
+        <result property="payAmount" column="pay_amount"/>
+        <result property="userCouponId" column="user_coupon_id"/>
         <result property="status" column="status"/>
         <result property="createdAt" column="created_at"/>
         <collection property="items" ofType="OrderItem">
@@ -20,8 +23,8 @@
     </resultMap>
 
     <insert id="insertOrder" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO order_info (order_no, user_id, total_amount, status)
-        VALUES (#{orderNo}, #{userId}, #{totalAmount}, #{status})
+        INSERT INTO order_info (order_no, user_id, total_amount, discount_amount, pay_amount, user_coupon_id, status)
+        VALUES (#{orderNo}, #{userId}, #{totalAmount}, #{discountAmount}, #{payAmount}, #{userCouponId}, #{status})
     </insert>
 
     <insert id="insertOrderItem" useGeneratedKeys="true" keyProperty="id">
@@ -53,5 +56,13 @@
         SELECT COUNT(*) FROM order_info o
         INNER JOIN order_item oi ON o.id = oi.order_id
         WHERE o.user_id = #{userId} AND oi.product_id = #{productId}
+    </select>
+
+    <update id="updateStatus">
+        UPDATE order_info SET status = #{status} WHERE id = #{id}
+    </update>
+
+    <select id="findUserCouponIdByOrderId" resultType="long">
+        SELECT user_coupon_id FROM order_info WHERE id = #{orderId}
     </select>
 </mapper>
