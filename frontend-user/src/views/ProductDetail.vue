@@ -1,6 +1,20 @@
 <template>
   <div v-if="product" class="detail-page">
-    <!-- 商品信息卡片 -->
+    <div v-if="availableCoupons.length" class="coupon-banner card">
+      <div class="coupon-banner-title">🎫 领券中心</div>
+      <div class="coupon-banner-list">
+        <div v-for="c in availableCoupons" :key="c.id" class="coupon-mini">
+          <div class="coupon-mini-value">
+            <template v-if="c.type === 1">¥{{ c.amount }}</template>
+            <template v-else>{{ (c.discount * 10).toFixed(1) }}折</template>
+          </div>
+          <div class="coupon-mini-cond">满{{ c.minAmount || 0 }}可用</div>
+          <button class="coupon-mini-btn" @click="receiveCoupon(c.id)" :disabled="receivingIds.includes(c.id)">
+            {{ receivingIds.includes(c.id) ? '领取中' : '立即领取' }}
+          </button>
+        </div>
+      </div>
+    </div>
     <div class="detail-card card">
       <div class="detail-layout">
         <img :src="product.image" :alt="product.name" class="detail-img"
@@ -59,6 +73,8 @@ const product = ref(null)
 const comments = ref([])
 const currentUserId = ref(null)
 const addingCart = ref(false)
+const availableCoupons = ref([])
+const receivingIds = ref([])
 
 /** 加载商品评论列表 */
 const loadComments = async () => {
@@ -80,7 +96,37 @@ const checkLogin = async () => {
   } catch (e) { /* 未登录 */ }
 }
 
-/** 页面初始化 */
+const loadAvailableCoupons = async () => {
+  try {
+    const res = await api.getAvailableCoupons()
+    if (res.data.code === 200) {
+      availableCoupons.value = res.data.data || []
+    }
+  } catch (e) { /* ignore */ }
+}
+
+const receiveCoupon = async (id) => {
+  if (!currentUserId.value) {
+    toast.warning('请先登录')
+    setTimeout(() => { window.location.href = '/login' }, 800)
+    return
+  }
+  receivingIds.value.push(id)
+  try {
+    const res = await api.receiveCoupon(id)
+    if (res.data.code === 200) {
+      toast.success('领取成功')
+      availableCoupons.value = availableCoupons.value.filter(c => c.id !== id)
+    } else {
+      toast.error(res.data.msg || '领取失败')
+    }
+  } catch (e) {
+    toast.error('领取失败，请重试')
+  } finally {
+    receivingIds.value = receivingIds.value.filter(i => i !== id)
+  }
+}
+
 onMounted(async () => {
   try {
     const res = await api.getProductDetail(route.params.id)
@@ -94,6 +140,7 @@ onMounted(async () => {
   }
   await loadComments()
   await checkLogin()
+  await loadAvailableCoupons()
 })
 
 /** 加入购物车 */
@@ -133,6 +180,14 @@ const deleteComment = async (id) => {
 </script>
 
 <style scoped>
+.coupon-banner { padding: 20px 28px; margin-bottom: 20px; }
+.coupon-banner-title { font-size: 16px; font-weight: 600; color: #ff5000; margin-bottom: 16px; }
+.coupon-banner-list { display: flex; gap: 12px; flex-wrap: wrap; }
+.coupon-mini { display: flex; align-items: center; gap: 12px; background: linear-gradient(135deg, #fff5f0, #ffece0); border: 1px solid #ffccaa; border-radius: 8px; padding: 10px 16px; }
+.coupon-mini-value { font-size: 20px; font-weight: bold; color: #ff5000; }
+.coupon-mini-cond { font-size: 12px; color: #999; }
+.coupon-mini-btn { background: #ff5000; color: white; border: none; padding: 6px 16px; border-radius: 20px; cursor: pointer; font-size: 13px; white-space: nowrap; }
+.coupon-mini-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .detail-card { padding: 28px; margin-bottom: 24px; }
 .detail-layout { display: flex; gap: 36px; }
 .detail-img { width: 420px; height: 420px; object-fit: cover; border-radius: 12px; background: #f8f8f8; }

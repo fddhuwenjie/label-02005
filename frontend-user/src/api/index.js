@@ -47,8 +47,14 @@ export default {
   getComments: (productId) => api.get(`/comment/list/${productId}`),
   addComment: (data) => api.post('/comment/add', data),
   deleteComment: (id) => api.delete(`/comment/delete/${id}`),
-  checkout: () => api.post('/order/checkout'),
+  checkout: (data) => api.post('/order/checkout', data || {}),
+  payOrder: (id) => api.post(`/order/pay/${id}`),
+  cancelOrder: (id) => api.post(`/order/cancel/${id}`),
   getOrders: () => api.get('/order/list'),
   getOrderDetail: (id) => api.get(`/order/detail/${id}`),
-  hasPurchased: (productId) => api.get(`/order/hasPurchased/${productId}`)
+  hasPurchased: (productId) => api.get(`/order/hasPurchased/${productId}`),
+  getAvailableCoupons: () => api.get('/coupon/available'),
+  receiveCoupon: (id) => api.post(`/coupon/receive/${id}`),
+  getMyCoupons: (status) => api.get('/user/coupon/list', { params: { status } }),
+  getCouponsForOrder: (amount, userCouponId) => api.post('/user/coupon/availableForOrder', { amount, userCouponId })
 }

@@ -17,6 +17,12 @@ public class OrderInfo {
     private Long userId;
     /** 订单总金额 */
     private BigDecimal totalAmount;
+    /** 优惠券ID */
+    private Long couponId;
+    /** 优惠券优惠金额 */
+    private BigDecimal couponDiscount;
+    /** 实付金额 */
+    private BigDecimal payAmount;
     /** 订单状态：0-待付款 1-已付款 2-已发货 3-已完成 4-已取消 */
     private Integer status;
     /** 创建时间 */

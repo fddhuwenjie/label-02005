@@ -15,6 +15,14 @@ public class Result<T> {
     /** 响应数据 */
     private T data;
 
+    /** 成功响应（无数据） */
+    public static <T> Result<T> ok() {
+        Result<T> r = new Result<>();
+        r.setCode(200);
+        r.setMsg("success");
+        return r;
+    }
+
     /** 成功响应 */
     public static <T> Result<T> ok(T data) {
         Result<T> r = new Result<>();

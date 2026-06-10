@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.mall.mapper.CouponMapper">
+    <resultMap id="couponResultMap" type="Coupon">
+        <id property="id" column="id"/>
+        <result property="name" column="name"/>
+        <result property="type" column="type"/>
+        <result property="amount" column="amount"/>
+        <result property="discount" column="discount"/>
+        <result property="minAmount" column="min_amount"/>
+        <result property="totalCount" column="total_count"/>
+        <result property="takeCount" column="take_count"/>
+        <result property="usedCount" column="used_count"/>
+        <result property="startTime" column="start_time"/>
+        <result property="endTime" column="end_time"/>
+        <result property="autoReceive" column="auto_receive"/>
+        <result property="status" column="status"/>
+        <result property="createdAt" column="created_at"/>
+    </resultMap>
+
+    <select id="findById" resultMap="couponResultMap">
+        SELECT * FROM coupon WHERE id = #{id}
+    </select>
+
+    <select id="findAll" resultMap="couponResultMap">
+        SELECT * FROM coupon ORDER BY created_at DESC
+    </select>
+
+    <select id="findAvailable" resultMap="couponResultMap">
+        SELECT * FROM coupon WHERE status = 1 AND start_time &lt;= NOW() AND end_time &gt;= NOW()
+        AND take_count &lt; total_count ORDER BY created_at DESC
+    </select>
+
+    <select id="findAutoReceive" resultMap="couponResultMap">
+        SELECT * FROM coupon WHERE status = 1 AND auto_receive = 1 AND start_time &lt;= NOW() AND end_time &gt;= NOW()
+        AND take_count &lt; total_count ORDER BY created_at DESC
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO coupon (name, type, amount, discount, min_amount, total_count, start_time, end_time, auto_receive, status)
+        VALUES (#{name}, #{type}, #{amount}, #{discount}, #{minAmount}, #{totalCount}, #{startTime}, #{endTime}, #{autoReceive}, #{status})
+    </insert>
+
+    <update id="update">
+        UPDATE coupon SET name = #{name}, type = #{type}, amount = #{amount}, discount = #{discount},
+        min_amount = #{minAmount}, total_count = #{totalCount}, start_time = #{startTime},
+        end_time = #{endTime}, auto_receive = #{autoReceive}, status = #{status}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM coupon WHERE id = #{id}
+    </delete>
+
+    <update id="incrementTakeCount">
+        UPDATE coupon SET take_count = take_count + 1 WHERE id = #{id} AND take_count &lt; total_count
+    </update>
+
+    <update id="incrementUsedCount">
+        UPDATE coupon SET used_count = used_count + 1 WHERE id = #{id}
+    </update>
+
+    <update id="decrementUsedCount">
+        UPDATE coupon SET used_count = used_count - 1 WHERE id = #{id} AND used_count &gt; 0
+    </update>
+</mapper>

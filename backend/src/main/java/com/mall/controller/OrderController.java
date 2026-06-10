@@ -5,6 +5,8 @@ import com.mall.entity.*;
 import com.mall.mapper.CartMapper;
 import com.mall.mapper.OrderMapper;
 import com.mall.mapper.ProductMapper;
+import com.mall.mapper.UserCouponMapper;
+import com.mall.service.CouponService;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -12,12 +14,9 @@ import org.springframework.web.bind.annotation.*;
 
 import java.math.BigDecimal;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
 
-/**
- * 订单控制器
- * 提供购物车下单、订单列表查询功能
- */
 @Slf4j
 @RestController
 @RequestMapping("/api/order")
@@ -27,12 +26,11 @@ public class OrderController {
     private final OrderMapper orderMapper;
     private final CartMapper cartMapper;
     private final ProductMapper productMapper;
+    private final CouponService couponService;
+    private final UserCouponMapper userCouponMapper;
 
-    /**
-     * 购物车下单：将购物车中所有商品生成一个订单，然后清空购物车
-     */
     @PostMapping("/checkout")
-    public Result<?> checkout(HttpSession session) {
+    public Result<?> checkout(@RequestBody(required = false) Map<String, Object> params, HttpSession session) {
         User user = (User) session.getAttribute("user");
         log.info("用户下单请求: userId={}", user.getId());
         List<Cart> cartItems = cartMapper.findByUserId(user.getId());
@@ -41,7 +39,6 @@ public class OrderController {
             return Result.error("购物车为空，无法下单");
         }
 
-        // 第一步：校验所有商品库存是否充足
         for (Cart item : cartItems) {
             Product product = productMapper.findById(item.getProductId());
             if (product == null) {
@@ -55,7 +52,6 @@ public class OrderController {
             }
         }
 
-        // 第二步：扣减库存（使用乐观锁防止超卖）
         for (Cart item : cartItems) {
             int affected = productMapper.decreaseStock(item.getProductId(), item.getQuantity());
             if (affected == 0) {
@@ -73,14 +69,38 @@ public class OrderController {
             }
         }
 
+        Long userCouponId = null;
+        BigDecimal couponDiscount = BigDecimal.ZERO;
+        Long couponId = null;
+        UserCoupon selectedUserCoupon = null;
+
+        if (params != null && params.get("userCouponId") != null) {
+            userCouponId = Long.valueOf(params.get("userCouponId").toString());
+            UserCoupon uc = userCouponMapper.findById(userCouponId);
+            if (uc != null && uc.getUserId().equals(user.getId()) && uc.getStatus() == 0) {
+                Coupon coupon = uc.getCoupon();
+                if (coupon != null && totalAmount.compareTo(coupon.getMinAmount()) >= 0) {
+                    selectedUserCoupon = uc;
+                    couponId = coupon.getId();
+                    couponDiscount = couponService.calculateDiscount(coupon, totalAmount);
+                    couponDiscount = couponDiscount.min(totalAmount);
+                }
+            }
+        }
+
+        BigDecimal payAmount = totalAmount.subtract(couponDiscount).max(BigDecimal.ZERO);
+
         OrderInfo order = new OrderInfo();
         order.setOrderNo(UUID.randomUUID().toString().replace("-", "").substring(0, 20));
         order.setUserId(user.getId());
         order.setTotalAmount(totalAmount);
+        order.setCouponId(couponId);
+        order.setCouponDiscount(couponDiscount);
+        order.setPayAmount(payAmount);
         order.setStatus(0);
         orderMapper.insertOrder(order);
-        log.info("订单创建成功: userId={}, orderId={}, orderNo={}, totalAmount={}", 
-                user.getId(), order.getId(), order.getOrderNo(), totalAmount);
+        log.info("订单创建成功: userId={}, orderId={}, orderNo={}, totalAmount={}, couponDiscount={}, payAmount={}", 
+                user.getId(), order.getId(), order.getOrderNo(), totalAmount, couponDiscount, payAmount);
 
         for (Cart item : cartItems) {
             if (item.getProduct() != null) {
@@ -102,9 +122,57 @@ public class OrderController {
         return Result.ok(order);
     }
 
-    /**
-     * 获取当前用户的订单列表
-     */
+    @PostMapping("/pay/{id}")
+    public Result<?> pay(@PathVariable Long id, HttpSession session) {
+        User user = (User) session.getAttribute("user");
+        OrderInfo order = orderMapper.findById(id);
+        if (order == null) return Result.error("订单不存在");
+        if (!order.getUserId().equals(user.getId())) return Result.error("无权操作");
+        if (order.getStatus() != 0) return Result.error("订单状态异常");
+
+        List<OrderItem> items = orderMapper.findItemsByOrderId(id);
+        for (OrderItem item : items) {
+            productMapper.increaseSales(item.getProductId(), item.getQuantity());
+        }
+
+        orderMapper.updateStatus(id, 1);
+        log.info("订单支付成功: orderId={}", id);
+
+        List<UserCoupon> ucs = userCouponMapper.findByUserId(user.getId(), null);
+        for (UserCoupon uc : ucs) {
+            if (uc.getCouponId() != null && uc.getCouponId().equals(order.getCouponId()) && uc.getStatus() == 0) {
+                couponService.useCoupon(uc.getId(), id);
+                break;
+            }
+        }
+
+        return Result.ok();
+    }
+
+    @PostMapping("/cancel/{id}")
+    public Result<?> cancel(@PathVariable Long id, HttpSession session) {
+        User user = (User) session.getAttribute("user");
+        OrderInfo order = orderMapper.findById(id);
+        if (order == null) return Result.error("订单不存在");
+        if (!order.getUserId().equals(user.getId())) return Result.error("无权操作");
+        if (order.getStatus() != 0 && order.getStatus() != 1) return Result.error("订单状态无法取消");
+
+        orderMapper.restoreStock(id);
+
+        orderMapper.updateStatus(id, 4);
+        log.info("订单已取消: orderId={}", id);
+
+        List<UserCoupon> ucs = userCouponMapper.findByUserId(user.getId(), null);
+        for (UserCoupon uc : ucs) {
+            if (uc.getOrderId() != null && uc.getOrderId().equals(id) && uc.getStatus() == 1) {
+                couponService.returnCoupon(uc.getId());
+                break;
+            }
+        }
+
+        return Result.ok();
+    }
+
     @GetMapping("/list")
     public Result<?> list(HttpSession session) {
         User user = (User) session.getAttribute("user");
@@ -112,9 +180,6 @@ public class OrderController {
         return Result.ok(orderMapper.findByUserId(user.getId()));
     }
 
-    /**
-     * 获取订单详情
-     */
     @GetMapping("/detail/{id}")
     public Result<?> detail(@PathVariable Long id, HttpSession session) {
         User user = (User) session.getAttribute("user");
@@ -131,9 +196,6 @@ public class OrderController {
         return Result.ok(order);
     }
 
-    /**
-     * 检查当前用户是否购买过某商品
-     */
     @GetMapping("/hasPurchased/{productId}")
     public Result<?> hasPurchased(@PathVariable Long productId, HttpSession session) {
         User user = (User) session.getAttribute("user");

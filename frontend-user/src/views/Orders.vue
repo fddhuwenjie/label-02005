@@ -17,11 +17,21 @@
               <div class="item-name">{{ item.productName }}</div>
               <div class="item-detail">¥{{ item.price }} × {{ item.quantity }}</div>
             </div>
-            <button class="btn btn-outline btn-sm" @click="openComment(item)">评价</button>
+            <button v-if="order.status === 3" class="btn btn-outline btn-sm" @click="openComment(item)">评价</button>
           </div>
         </div>
         <div class="order-footer">
-          合计：<span class="order-total">¥{{ order.totalAmount }}</span>
+          <div class="footer-amounts">
+            <div class="amount-line">商品金额：¥{{ Number(order.totalAmount).toFixed(2) }}</div>
+            <div class="amount-line discount-line" v-if="order.couponDiscount && Number(order.couponDiscount) > 0">
+              优惠券：-¥{{ Number(order.couponDiscount).toFixed(2) }}
+            </div>
+            <div class="amount-line pay-line">实付金额：<span class="order-total">¥{{ Number(order.payAmount || order.totalAmount).toFixed(2) }}</span></div>
+          </div>
+          <div class="footer-actions">
+            <button v-if="order.status === 0 || order.status === 1" class="btn btn-outline btn-sm" @click="handleCancel(order.id)">取消订单</button>
+            <button v-if="order.status === 0" class="btn btn-primary btn-sm" @click="handlePay(order.id)">立即支付</button>
+          </div>
         </div>
       </div>
     </div>
@@ -31,7 +41,6 @@
     </div>
     <p v-else class="loading-text">加载中...</p>
 
-    <!-- 评价弹窗 -->
     <div v-if="showCommentModal" class="modal-overlay" @click.self="showCommentModal = false">
       <div class="modal-box">
         <h3>评价：{{ commentTarget.productName }}</h3>
@@ -73,7 +82,8 @@ const statusMap = { 0: '待付款', 1: '已付款', 2: '已发货', 3: '已完�
 const statusText = (s) => statusMap[s] || '未知'
 const formatTime = (t) => t ? new Date(t).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : ''
 
-onMounted(async () => {
+const loadOrders = async () => {
+  loading.value = true
   try {
     const res = await api.getOrders()
     orders.value = res.data.code === 200 ? (res.data.data || []) : []
@@ -82,9 +92,38 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
 
-/** 打开评价弹窗 */
+onMounted(loadOrders)
+
+const handlePay = async (id) => {
+  try {
+    const res = await api.payOrder(id)
+    if (res.data.code === 200) {
+      toast.success('支付成功')
+      await loadOrders()
+    } else {
+      toast.error(res.data.msg || '支付失败')
+    }
+  } catch (e) {
+    toast.error('支付失败')
+  }
+}
+
+const handleCancel = async (id) => {
+  try {
+    const res = await api.cancelOrder(id)
+    if (res.data.code === 200) {
+      toast.success('订单已取消，优惠券已退回')
+      await loadOrders()
+    } else {
+      toast.error(res.data.msg || '取消失败')
+    }
+  } catch (e) {
+    toast.error('取消失败')
+  }
+}
+
 const openComment = (item) => {
   commentTarget.value = item
   commentText.value = ''
@@ -92,15 +131,10 @@ const openComment = (item) => {
   showCommentModal.value = true
 }
 
-/** 提交评价 */
 const submitComment = async () => {
   const text = commentText.value.trim()
   if (!text) {
     toast.warning('评论内容不能为空')
-    return
-  }
-  if (text.length > 500) {
-    toast.warning('评论内容不能超过500字')
     return
   }
   submitting.value = true
@@ -138,13 +172,17 @@ const submitComment = async () => {
 .item-name { font-size: 14px; color: #333; }
 .item-detail { font-size: 13px; color: #999; margin-top: 4px; }
 .btn-sm { padding: 6px 16px; font-size: 12px; }
-.order-footer { margin-top: 16px; padding-top: 12px; border-top: 1px solid #f0f0f0; text-align: right; font-size: 14px; color: #666; }
-.order-total { color: #ff5000; font-size: 20px; font-weight: bold; }
+.order-footer { margin-top: 16px; padding-top: 12px; border-top: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: flex-end; }
+.footer-amounts { text-align: right; font-size: 13px; color: #999; }
+.amount-line { margin-bottom: 4px; }
+.discount-line { color: #ff5000; }
+.pay-line { font-size: 14px; color: #333; margin-top: 6px; padding-top: 6px; border-top: 1px dashed #f0f0f0; }
+.order-total { color: #ff5000; font-size: 22px; font-weight: bold; margin-left: 4px; }
+.footer-actions { display: flex; gap: 10px; margin-left: 24px; }
 .empty { text-align: center; padding: 80px; }
 .empty p { color: #999; margin-bottom: 24px; }
 .loading-text { text-align: center; color: #999; padding: 80px; }
 
-/* 评价弹窗 */
 .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; z-index: 200; }
 .modal-box { background: #fff; border-radius: 12px; padding: 28px; width: 480px; max-width: 90vw; }
 .modal-box h3 { margin-bottom: 20px; font-size: 18px; color: #222; }
