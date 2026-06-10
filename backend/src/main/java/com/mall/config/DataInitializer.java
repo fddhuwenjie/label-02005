@@ -25,6 +25,7 @@ public class DataInitializer implements CommandLineRunner {
     @Override
     public void run(String... args) {
         ensureOrderTables();
+        ensureCouponTables();
         deduplicateData();
         ensureUniqueConstraints();
         initTestUsers();
@@ -52,6 +53,58 @@ public class DataInitializer implements CommandLineRunner {
             "quantity INT NOT NULL, " +
             "created_at DATETIME DEFAULT CURRENT_TIMESTAMP)"
         );
+    }
+
+    /** 确保优惠券相关表存在 */
+    private void ensureCouponTables() {
+        jdbcTemplate.execute(
+            "CREATE TABLE IF NOT EXISTS coupon (" +
+            "id BIGINT PRIMARY KEY AUTO_INCREMENT, " +
+            "name VARCHAR(100) NOT NULL, " +
+            "type TINYINT NOT NULL COMMENT '1-满减券 2-折扣券', " +
+            "value DECIMAL(10,2) NOT NULL, " +
+            "min_amount DECIMAL(10,2) NOT NULL DEFAULT 0, " +
+            "total_count INT NOT NULL, " +
+            "issued_count INT NOT NULL DEFAULT 0, " +
+            "receive_limit INT NOT NULL DEFAULT 1, " +
+            "distribute_type TINYINT NOT NULL DEFAULT 1 COMMENT '1-手动发放 2-全站自动领取', " +
+            "start_time DATETIME NOT NULL, " +
+            "end_time DATETIME NOT NULL, " +
+            "status TINYINT NOT NULL DEFAULT 1 COMMENT '0-禁用 1-启用', " +
+            "created_at DATETIME DEFAULT CURRENT_TIMESTAMP, " +
+            "updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP)"
+        );
+        jdbcTemplate.execute(
+            "CREATE TABLE IF NOT EXISTS user_coupon (" +
+            "id BIGINT PRIMARY KEY AUTO_INCREMENT, " +
+            "user_id BIGINT NOT NULL, " +
+            "coupon_id BIGINT NOT NULL, " +
+            "status TINYINT NOT NULL DEFAULT 0 COMMENT '0-未使用 1-已使用 2-已过期', " +
+            "order_id BIGINT, " +
+            "used_at DATETIME, " +
+            "created_at DATETIME DEFAULT CURRENT_TIMESTAMP)"
+        );
+        try {
+            jdbcTemplate.execute(
+                "ALTER TABLE order_info ADD COLUMN discount_amount DECIMAL(10,2) DEFAULT 0"
+            );
+        } catch (Exception e) { /* 列已存在 */ }
+        try {
+            jdbcTemplate.execute(
+                "ALTER TABLE order_info ADD COLUMN pay_amount DECIMAL(10,2)"
+            );
+        } catch (Exception e) { /* 列已存在 */ }
+        try {
+            jdbcTemplate.execute(
+                "ALTER TABLE order_info ADD COLUMN coupon_id BIGINT"
+            );
+        } catch (Exception e) { /* 列已存在 */ }
+        try {
+            jdbcTemplate.execute(
+                "UPDATE order_info SET discount_amount = 0, pay_amount = total_amount WHERE pay_amount IS NULL"
+            );
+        } catch (Exception e) { /* 忽略 */ }
+        log.info("优惠券表检查完成");
     }
 
     /** 清理分类和商品表中的重复数据，只保留每个 name 最小 id 的记录 */

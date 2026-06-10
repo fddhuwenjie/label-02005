@@ -55,6 +55,9 @@ CREATE TABLE IF NOT EXISTS `order_info` (
     order_no VARCHAR(64) NOT NULL UNIQUE,
     user_id BIGINT NOT NULL,
     total_amount DECIMAL(10,2) NOT NULL,
+    discount_amount DECIMAL(10,2) DEFAULT 0,
+    pay_amount DECIMAL(10,2),
+    coupon_id BIGINT,
     status INT DEFAULT 0 COMMENT '0-待付款 1-已付款 2-已发货 3-已完成 4-已取消',
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
@@ -78,6 +81,35 @@ CREATE TABLE IF NOT EXISTS comment (
     product_id BIGINT NOT NULL,
     content TEXT NOT NULL,
     rating INT DEFAULT 5,
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP
+);
+
+-- 优惠券模板表
+CREATE TABLE IF NOT EXISTS coupon (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    name VARCHAR(100) NOT NULL,
+    type TINYINT NOT NULL COMMENT '1-满减券 2-折扣券',
+    value DECIMAL(10,2) NOT NULL,
+    min_amount DECIMAL(10,2) NOT NULL DEFAULT 0,
+    total_count INT NOT NULL,
+    issued_count INT NOT NULL DEFAULT 0,
+    receive_limit INT NOT NULL DEFAULT 1,
+    distribute_type TINYINT NOT NULL DEFAULT 1 COMMENT '1-手动发放 2-全站自动领取',
+    start_time DATETIME NOT NULL,
+    end_time DATETIME NOT NULL,
+    status TINYINT NOT NULL DEFAULT 1 COMMENT '0-禁用 1-启用',
+    created_at DATETIME DEFAULT CURRENT_TIMESTAMP,
+    updated_at DATETIME DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP
+);
+
+-- 用户优惠券领取记录表
+CREATE TABLE IF NOT EXISTS user_coupon (
+    id BIGINT PRIMARY KEY AUTO_INCREMENT,
+    user_id BIGINT NOT NULL,
+    coupon_id BIGINT NOT NULL,
+    status TINYINT NOT NULL DEFAULT 0 COMMENT '0-未使用 1-已使用 2-已过期',
+    order_id BIGINT,
+    used_at DATETIME,
     created_at DATETIME DEFAULT CURRENT_TIMESTAMP
 );
 

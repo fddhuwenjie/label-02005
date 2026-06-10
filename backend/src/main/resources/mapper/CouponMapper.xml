@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.mall.mapper.CouponMapper">
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO coupon (name, type, value, min_amount, total_count, issued_count,
+                           receive_limit, distribute_type, start_time, end_time, status)
+        VALUES (#{name}, #{type}, #{value}, #{minAmount}, #{totalCount}, #{issuedCount},
+                #{receiveLimit}, #{distributeType}, #{startTime}, #{endTime}, #{status})
+    </insert>
+
+    <update id="update">
+        UPDATE coupon
+        SET name = #{name}, type = #{type}, value = #{value}, min_amount = #{minAmount},
+            total_count = #{totalCount}, receive_limit = #{receiveLimit},
+            distribute_type = #{distributeType}, start_time = #{startTime},
+            end_time = #{endTime}, status = #{status}
+        WHERE id = #{id}
+    </update>
+
+    <delete id="deleteById">
+        DELETE FROM coupon WHERE id = #{id}
+    </delete>
+
+    <select id="findById" resultType="Coupon">
+        SELECT * FROM coupon WHERE id = #{id}
+    </select>
+
+    <select id="findAll" resultType="Coupon">
+        SELECT * FROM coupon ORDER BY created_at DESC
+    </select>
+
+    <select id="findClaimable" resultType="Coupon">
+        SELECT * FROM coupon
+        WHERE status = 1 AND distribute_type = 2
+          AND start_time &lt;= NOW() AND end_time &gt;= NOW()
+          AND issued_count &lt; total_count
+        ORDER BY created_at DESC
+    </select>
+
+    <update id="increaseIssuedCount">
+        UPDATE coupon SET issued_count = issued_count + 1
+        WHERE id = #{id} AND issued_count &lt; total_count
+    </update>
+
+    <select id="countByUserAndCoupon" resultType="int">
+        SELECT COUNT(*) FROM user_coupon
+        WHERE user_id = #{userId} AND coupon_id = #{couponId}
+    </select>
+</mapper>

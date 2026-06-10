@@ -1,6 +1,5 @@
 <template>
   <div v-if="product" class="detail-page">
-    <!-- 商品信息卡片 -->
     <div class="detail-card card">
       <div class="detail-layout">
         <img :src="product.image" :alt="product.name" class="detail-img"
@@ -16,6 +15,18 @@
             <span>库存: {{ product.stock }}</span>
             <span>已售: {{ product.sales }}件</span>
           </div>
+          <div v-if="claimableCoupons.length" class="coupon-section">
+            <div class="coupon-section-title">优惠券</div>
+            <div class="coupon-list-inline">
+              <div v-for="c in claimableCoupons" :key="c.id" class="coupon-tag">
+                <span class="coupon-tag-value">{{ c.type === 1 ? '¥'+c.value : c.value+'折' }}</span>
+                <span class="coupon-tag-condition">满{{ c.minAmount }}可用</span>
+                <button class="coupon-claim-btn" @click="handleClaim(c.id)" :disabled="claimingId === c.id">
+                  {{ claimingId === c.id ? '领取中' : '领取' }}
+                </button>
+              </div>
+            </div>
+          </div>
           <div class="actions">
             <button class="btn btn-primary" @click="addToCart" :disabled="addingCart">
               {{ addingCart ? '添加中...' : '加入购物车' }}
@@ -25,7 +36,6 @@
       </div>
     </div>
 
-    <!-- 评论区（只读 + 删除自己的） -->
     <div class="comments-section card">
       <h3>商品评价 ({{ comments.length }})</h3>
       <div class="comment-list">
@@ -59,8 +69,9 @@ const product = ref(null)
 const comments = ref([])
 const currentUserId = ref(null)
 const addingCart = ref(false)
+const claimableCoupons = ref([])
+const claimingId = ref(null)
 
-/** 加载商品评论列表 */
 const loadComments = async () => {
   try {
     const res = await api.getComments(route.params.id)
@@ -70,7 +81,13 @@ const loadComments = async () => {
   }
 }
 
-/** 检查登录状态获取当前用户ID */
+const loadClaimableCoupons = async () => {
+  try {
+    const res = await api.getClaimableCoupons()
+    claimableCoupons.value = res.data.code === 200 ? (res.data.data || []) : []
+  } catch (e) { /* ignore */ }
+}
+
 const checkLogin = async () => {
   try {
     const res = await api.getUserInfo()
@@ -80,7 +97,6 @@ const checkLogin = async () => {
   } catch (e) { /* 未登录 */ }
 }
 
-/** 页面初始化 */
 onMounted(async () => {
   try {
     const res = await api.getProductDetail(route.params.id)
@@ -94,9 +110,9 @@ onMounted(async () => {
   }
   await loadComments()
   await checkLogin()
+  await loadClaimableCoupons()
 })
 
-/** 加入购物车 */
 const addToCart = async () => {
   addingCart.value = true
   try {
@@ -113,10 +129,25 @@ const addToCart = async () => {
   }
 }
 
-/** 格式化时间 */
+const handleClaim = async (couponId) => {
+  claimingId.value = couponId
+  try {
+    const res = await api.claimCoupon(couponId)
+    if (res.data.code === 200) {
+      toast.success('领取成功')
+      claimableCoupons.value = claimableCoupons.value.filter(c => c.id !== couponId)
+    } else {
+      toast.error(res.data.msg || '领取失败')
+    }
+  } catch (e) {
+    toast.error('领取失败，请重试')
+  } finally {
+    claimingId.value = null
+  }
+}
+
 const formatTime = (t) => t ? new Date(t).toLocaleDateString('zh-CN', { timeZone: 'Asia/Shanghai' }) : ''
 
-/** 删除评论 */
 const deleteComment = async (id) => {
   try {
     const res = await api.deleteComment(id)
@@ -142,7 +173,16 @@ const deleteComment = async (id) => {
 .price-row .price { color: #ff5000; font-size: 32px; font-weight: bold; }
 .price-row .original { color: #bbb; font-size: 16px; text-decoration: line-through; margin-left: 12px; }
 .desc { color: #666; line-height: 1.8; margin-bottom: 20px; font-size: 15px; }
-.meta { color: #999; font-size: 14px; display: flex; gap: 24px; margin-bottom: 28px; }
+.meta { color: #999; font-size: 14px; display: flex; gap: 24px; margin-bottom: 20px; }
+.coupon-section { margin-bottom: 20px; padding: 16px; background: #fffbf0; border-radius: 8px; border: 1px dashed #ffd591; }
+.coupon-section-title { font-size: 14px; font-weight: 600; color: #ff5000; margin-bottom: 10px; }
+.coupon-list-inline { display: flex; flex-wrap: wrap; gap: 8px; }
+.coupon-tag { display: inline-flex; align-items: center; gap: 6px; padding: 6px 10px; background: #fff; border: 1px solid #ffd591; border-radius: 6px; font-size: 13px; }
+.coupon-tag-value { color: #ff5000; font-weight: 600; }
+.coupon-tag-condition { color: #999; font-size: 12px; }
+.coupon-claim-btn { padding: 2px 12px; background: linear-gradient(135deg, #ff5000, #ff7700); color: #fff; border: none; border-radius: 12px; font-size: 12px; cursor: pointer; transition: all 0.2s; }
+.coupon-claim-btn:hover:not(:disabled) { transform: scale(1.05); }
+.coupon-claim-btn:disabled { opacity: 0.6; cursor: not-allowed; }
 .comments-section { padding: 28px; }
 .comments-section h3 { margin-bottom: 20px; font-size: 18px; color: #222; }
 .comment-item { padding: 18px 0; border-bottom: 1px solid #f5f5f5; }

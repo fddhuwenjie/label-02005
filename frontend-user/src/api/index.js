@@ -7,8 +7,7 @@ const api = axios.create({
   withCredentials: true
 })
 
-/** 需要登录才能访问的接口路径，401 时自动提示并跳转登录 */
-const authPaths = ['/cart/', '/order/', '/comment/add', '/comment/delete', '/user/update']
+const authPaths = ['/cart/', '/order/', '/comment/add', '/comment/delete', '/user/update', '/user-coupon/']
 
 api.interceptors.response.use(
   (response) => response,
@@ -47,8 +46,13 @@ export default {
   getComments: (productId) => api.get(`/comment/list/${productId}`),
   addComment: (data) => api.post('/comment/add', data),
   deleteComment: (id) => api.delete(`/comment/delete/${id}`),
-  checkout: () => api.post('/order/checkout'),
+  checkout: (couponId) => api.post('/order/checkout', null, { params: { couponId } }),
   getOrders: () => api.get('/order/list'),
   getOrderDetail: (id) => api.get(`/order/detail/${id}`),
-  hasPurchased: (productId) => api.get(`/order/hasPurchased/${productId}`)
+  hasPurchased: (productId) => api.get(`/order/hasPurchased/${productId}`),
+  cancelOrder: (id) => api.put(`/order/cancel/${id}`),
+  getClaimableCoupons: () => api.get('/coupon/claimable'),
+  claimCoupon: (couponId) => api.post(`/user-coupon/claim/${couponId}`),
+  getMyCoupons: () => api.get('/user-coupon/list'),
+  getAvailableCoupons: (totalAmount) => api.get('/user-coupon/available', { params: { totalAmount } })
 }

@@ -1,7 +1,6 @@
 <template>
   <div class="cart-page">
     <h2>我的购物车</h2>
-    <!-- 购物车列表 -->
     <div v-if="items.length" class="cart-list">
       <div v-for="item in items" :key="item.id" class="cart-item card">
         <img :src="item.product?.image" :alt="item.product?.name"
@@ -13,7 +12,6 @@
           </div>
           <div class="item-price">¥{{ item.product?.price }}</div>
         </div>
-        <!-- 数量调整 -->
         <div class="quantity-ctrl">
           <button @click="changeQty(item, -1)" :disabled="item.quantity <= 1">-</button>
           <span>{{ item.quantity }}</span>
@@ -22,10 +20,24 @@
         <div class="item-total">¥{{ (item.product?.price * item.quantity).toFixed(2) }}</div>
         <button class="btn btn-danger" @click="removeItem(item.id)">删除</button>
       </div>
-      <!-- 底部合计栏 -->
       <div class="cart-footer card">
+        <div class="footer-left">
+          <div class="coupon-select">
+            <span class="coupon-label">优惠券：</span>
+            <select v-model="selectedCouponId" @change="onCouponChange" class="coupon-dropdown">
+              <option :value="null">不使用优惠券</option>
+              <option v-for="c in availableCoupons" :key="c.id" :value="c.couponId">
+                {{ c.couponName }}（{{ c.couponType === 1 ? '¥'+c.couponValue : c.couponValue+'折' }}，满{{ c.couponMinAmount }}可用）
+              </option>
+            </select>
+          </div>
+          <div v-if="selectedCouponId" class="discount-info">
+            优惠：-¥{{ discountAmount }}
+          </div>
+        </div>
         <div class="total">
-          合计：<span class="total-price">¥{{ totalPrice }}</span>
+          合计：<span class="total-price">¥{{ payAmount }}</span>
+          <span v-if="discountAmount > 0" class="original-total">¥{{ totalPrice }}</span>
         </div>
         <div class="footer-actions">
           <button class="btn btn-outline" @click="handleClear">清空购物车</button>
@@ -35,7 +47,6 @@
         </div>
       </div>
     </div>
-    <!-- 空购物车提示 -->
     <div v-else-if="!loading" class="empty-cart card">
       <p>购物车是空的</p>
       <router-link to="/" class="btn btn-primary">去逛逛</router-link>
@@ -45,7 +56,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, watch } from 'vue'
 import { useRouter } from 'vue-router'
 import api from '../api'
 import toast from '../utils/toast'
@@ -54,15 +65,22 @@ const router = useRouter()
 const items = ref([])
 const loading = ref(true)
 const checkingOut = ref(false)
+const availableCoupons = ref([])
+const selectedCouponId = ref(null)
+const discountAmount = ref('0.00')
 
-/** 计算购物车总价 */
 const totalPrice = computed(() => {
   return items.value.reduce((sum, item) => {
     return sum + (item.product?.price || 0) * item.quantity
   }, 0).toFixed(2)
 })
 
-/** 加载购物车数据 */
+const payAmount = computed(() => {
+  const total = parseFloat(totalPrice.value)
+  const discount = parseFloat(discountAmount.value)
+  return Math.max(total - discount, 0.01).toFixed(2)
+})
+
 const loadCart = async () => {
   loading.value = true
   try {
@@ -76,7 +94,50 @@ const loadCart = async () => {
   }
 }
 
-/** 修改商品数量 */
+const loadAvailableCoupons = async () => {
+  if (items.value.length === 0) {
+    availableCoupons.value = []
+    return
+  }
+  try {
+    const res = await api.getAvailableCoupons(totalPrice.value)
+    if (res.data.code === 200) {
+      availableCoupons.value = res.data.data || []
+    }
+  } catch (e) { /* ignore */ }
+}
+
+const onCouponChange = () => {
+  if (selectedCouponId.value) {
+    const coupon = availableCoupons.value.find(c => c.couponId === selectedCouponId.value)
+    if (coupon) {
+      if (coupon.couponType === 1) {
+        discountAmount.value = parseFloat(coupon.couponValue).toFixed(2)
+      } else {
+        const total = parseFloat(totalPrice.value)
+        const payRate = parseFloat(coupon.couponValue) / 10
+        const discount = total - total * payRate
+        discountAmount.value = discount.toFixed(2)
+      }
+    }
+  } else {
+    discountAmount.value = '0.00'
+  }
+}
+
+watch(totalPrice, () => {
+  loadAvailableCoupons()
+  if (selectedCouponId.value) {
+    const coupon = availableCoupons.value.find(c => c.couponId === selectedCouponId.value)
+    if (!coupon) {
+      selectedCouponId.value = null
+      discountAmount.value = '0.00'
+    } else {
+      onCouponChange()
+    }
+  }
+})
+
 const changeQty = async (item, delta) => {
   const newQty = item.quantity + delta
   if (newQty < 1) return
@@ -92,7 +153,6 @@ const changeQty = async (item, delta) => {
   }
 }
 
-/** 删除购物车中的商品 */
 const removeItem = async (id) => {
   try {
     await api.deleteCart(id)
@@ -103,7 +163,6 @@ const removeItem = async (id) => {
   }
 }
 
-/** 清空购物车 */
 const handleClear = async () => {
   try {
     await api.clearCart()
@@ -114,11 +173,10 @@ const handleClear = async () => {
   }
 }
 
-/** 下单 */
 const handleCheckout = async () => {
   checkingOut.value = true
   try {
-    const res = await api.checkout()
+    const res = await api.checkout(selectedCouponId.value)
     if (res.data.code === 200) {
       toast.success('下单成功')
       items.value = []
@@ -150,8 +208,16 @@ onMounted(loadCart)
 .quantity-ctrl button:disabled { opacity: 0.3; cursor: not-allowed; }
 .quantity-ctrl span { min-width: 28px; text-align: center; font-weight: 500; }
 .item-total { font-weight: bold; color: #ff5000; min-width: 90px; text-align: right; font-size: 16px; }
-.cart-footer { display: flex; justify-content: space-between; align-items: center; padding: 24px; margin-top: 8px; }
+.cart-footer { display: flex; justify-content: space-between; align-items: center; padding: 24px; margin-top: 8px; flex-wrap: wrap; gap: 12px; }
+.footer-left { display: flex; flex-direction: column; gap: 6px; }
+.coupon-select { display: flex; align-items: center; gap: 8px; }
+.coupon-label { font-size: 14px; color: #666; white-space: nowrap; }
+.coupon-dropdown { padding: 8px 12px; border: 1px solid #e0e0e0; border-radius: 6px; font-size: 13px; outline: none; background: #fafafa; max-width: 320px; }
+.coupon-dropdown:focus { border-color: #ff5000; }
+.discount-info { font-size: 13px; color: #ff5000; font-weight: 500; }
+.total { font-size: 14px; color: #666; }
 .total-price { color: #ff5000; font-size: 28px; font-weight: bold; }
+.original-total { color: #bbb; font-size: 14px; text-decoration: line-through; margin-left: 8px; }
 .footer-actions { display: flex; gap: 12px; }
 .empty-cart { text-align: center; padding: 80px; }
 .empty-cart p { color: #999; margin-bottom: 24px; font-size: 16px; }

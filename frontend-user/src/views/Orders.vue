@@ -17,11 +17,23 @@
               <div class="item-name">{{ item.productName }}</div>
               <div class="item-detail">¥{{ item.price }} × {{ item.quantity }}</div>
             </div>
-            <button class="btn btn-outline btn-sm" @click="openComment(item)">评价</button>
+            <button v-if="order.status === 3" class="btn btn-outline btn-sm" @click="openComment(item)">评价</button>
           </div>
         </div>
         <div class="order-footer">
-          合计：<span class="order-total">¥{{ order.totalAmount }}</span>
+          <div class="order-amount-info">
+            <span v-if="order.discountAmount > 0" class="discount-info">
+              优惠：-¥{{ order.discountAmount }}
+            </span>
+            <span class="amount-label">合计：</span>
+            <span class="order-total">¥{{ order.payAmount || order.totalAmount }}</span>
+            <span v-if="order.discountAmount > 0" class="original-amount">¥{{ order.totalAmount }}</span>
+          </div>
+          <div class="order-actions">
+            <button v-if="order.status === 0" class="btn btn-outline btn-sm" @click="handleCancel(order.id)" :disabled="cancellingId === order.id">
+              {{ cancellingId === order.id ? '取消中...' : '取消订单' }}
+            </button>
+          </div>
         </div>
       </div>
     </div>
@@ -31,7 +43,6 @@
     </div>
     <p v-else class="loading-text">加载中...</p>
 
-    <!-- 评价弹窗 -->
     <div v-if="showCommentModal" class="modal-overlay" @click.self="showCommentModal = false">
       <div class="modal-box">
         <h3>评价：{{ commentTarget.productName }}</h3>
@@ -62,6 +73,7 @@ import toast from '../utils/toast'
 
 const orders = ref([])
 const loading = ref(true)
+const cancellingId = ref(null)
 
 const showCommentModal = ref(false)
 const commentTarget = ref(null)
@@ -73,7 +85,7 @@ const statusMap = { 0: '待付款', 1: '已付款', 2: '已发货', 3: '已完�
 const statusText = (s) => statusMap[s] || '未知'
 const formatTime = (t) => t ? new Date(t).toLocaleString('zh-CN', { timeZone: 'Asia/Shanghai' }) : ''
 
-onMounted(async () => {
+const loadOrders = async () => {
   try {
     const res = await api.getOrders()
     orders.value = res.data.code === 200 ? (res.data.data || []) : []
@@ -82,9 +94,27 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
-})
+}
 
-/** 打开评价弹窗 */
+onMounted(loadOrders)
+
+const handleCancel = async (id) => {
+  cancellingId.value = id
+  try {
+    const res = await api.cancelOrder(id)
+    if (res.data.code === 200) {
+      toast.success('订单已取消')
+      await loadOrders()
+    } else {
+      toast.error(res.data.msg || '取消失败')
+    }
+  } catch (e) {
+    toast.error('取消失败，请重试')
+  } finally {
+    cancellingId.value = null
+  }
+}
+
 const openComment = (item) => {
   commentTarget.value = item
   commentText.value = ''
@@ -92,7 +122,6 @@ const openComment = (item) => {
   showCommentModal.value = true
 }
 
-/** 提交评价 */
 const submitComment = async () => {
   const text = commentText.value.trim()
   if (!text) {
@@ -138,13 +167,17 @@ const submitComment = async () => {
 .item-name { font-size: 14px; color: #333; }
 .item-detail { font-size: 13px; color: #999; margin-top: 4px; }
 .btn-sm { padding: 6px 16px; font-size: 12px; }
-.order-footer { margin-top: 16px; padding-top: 12px; border-top: 1px solid #f0f0f0; text-align: right; font-size: 14px; color: #666; }
+.order-footer { margin-top: 16px; padding-top: 12px; border-top: 1px solid #f0f0f0; display: flex; justify-content: space-between; align-items: center; }
+.order-amount-info { font-size: 14px; color: #666; display: flex; align-items: center; gap: 8px; }
+.discount-info { color: #ff5000; font-size: 13px; }
+.amount-label { color: #666; }
 .order-total { color: #ff5000; font-size: 20px; font-weight: bold; }
+.original-amount { color: #bbb; font-size: 13px; text-decoration: line-through; }
+.order-actions { display: flex; gap: 8px; }
 .empty { text-align: center; padding: 80px; }
 .empty p { color: #999; margin-bottom: 24px; }
 .loading-text { text-align: center; color: #999; padding: 80px; }
 
-/* 评价弹窗 */
 .modal-overlay { position: fixed; top: 0; left: 0; right: 0; bottom: 0; background: rgba(0,0,0,0.4); display: flex; align-items: center; justify-content: center; z-index: 200; }
 .modal-box { background: #fff; border-radius: 12px; padding: 28px; width: 480px; max-width: 90vw; }
 .modal-box h3 { margin-bottom: 20px; font-size: 18px; color: #222; }
