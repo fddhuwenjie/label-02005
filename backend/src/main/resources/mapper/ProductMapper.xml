@@ -15,7 +15,10 @@
     </select>
     <update id="decreaseStock">
         UPDATE product 
-        SET stock = stock - #{quantity}, sales = sales + #{quantity}
+        SET stock = stock - #{quantity}
         WHERE id = #{id} AND stock >= #{quantity}
+    </update>
+    <update id="increaseSales">
+        UPDATE product SET sales = sales + #{quantity} WHERE id = #{id}
     </update>
 </mapper>

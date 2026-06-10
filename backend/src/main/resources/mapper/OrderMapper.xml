@@ -6,6 +6,9 @@
         <result property="orderNo" column="order_no"/>
         <result property="userId" column="user_id"/>
         <result property="totalAmount" column="total_amount"/>
+        <result property="couponId" column="coupon_id"/>
+        <result property="couponDiscount" column="coupon_discount"/>
+        <result property="payAmount" column="pay_amount"/>
         <result property="status" column="status"/>
         <result property="createdAt" column="created_at"/>
         <collection property="items" ofType="OrderItem">
@@ -20,9 +23,22 @@
     </resultMap>
 
     <insert id="insertOrder" useGeneratedKeys="true" keyProperty="id">
-        INSERT INTO order_info (order_no, user_id, total_amount, status)
-        VALUES (#{orderNo}, #{userId}, #{totalAmount}, #{status})
+        INSERT INTO order_info (order_no, user_id, total_amount, coupon_id, coupon_discount, pay_amount, status)
+        VALUES (#{orderNo}, #{userId}, #{totalAmount}, #{couponId}, #{couponDiscount}, #{payAmount}, #{status})
     </insert>
+
+    <update id="updateStatus">
+        UPDATE order_info SET status = #{status} WHERE id = #{id}
+    </update>
+
+    <update id="updateCouponInfo">
+        UPDATE order_info SET coupon_id = #{couponId}, coupon_discount = #{couponDiscount}, pay_amount = #{payAmount} WHERE id = #{id}
+    </update>
+
+    <update id="restoreStock">
+        UPDATE product p INNER JOIN order_item oi ON p.id = oi.product_id
+        SET p.stock = p.stock + oi.quantity WHERE oi.order_id = #{orderId}
+    </update>
 
     <insert id="insertOrderItem" useGeneratedKeys="true" keyProperty="id">
         INSERT INTO order_item (order_id, product_id, product_name, product_image, price, quantity)

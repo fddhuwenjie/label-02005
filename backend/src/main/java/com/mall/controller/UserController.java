@@ -5,6 +5,7 @@ import com.mall.dto.LoginDTO;
 import com.mall.dto.RegisterDTO;
 import com.mall.entity.User;
 import com.mall.mapper.UserMapper;
+import com.mall.service.CouponService;
 import jakarta.servlet.http.HttpSession;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -24,6 +25,7 @@ public class UserController {
 
     private final UserMapper userMapper;
     private final PasswordEncoder passwordEncoder;
+    private final CouponService couponService;
 
     /**
      * 用户登录
@@ -39,6 +41,7 @@ public class UserController {
         }
         session.setAttribute("user", user);
         log.info("用户登录成功: userId={}, username={}", user.getId(), user.getUsername());
+        couponService.autoReceiveForUser(user.getId());
         user.setPassword(null);
         return Result.ok(user);
     }
