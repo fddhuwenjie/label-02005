@@ -47,8 +47,21 @@ export default {
   getComments: (productId) => api.get(`/comment/list/${productId}`),
   addComment: (data) => api.post('/comment/add', data),
   deleteComment: (id) => api.delete(`/comment/delete/${id}`),
-  checkout: () => api.post('/order/checkout'),
+  checkout: (data) => api.post('/order/checkout', data || {}),
   getOrders: () => api.get('/order/list'),
   getOrderDetail: (id) => api.get(`/order/detail/${id}`),
-  hasPurchased: (productId) => api.get(`/order/hasPurchased/${productId}`)
+  hasPurchased: (productId) => api.get(`/order/hasPurchased/${productId}`),
+  payOrder: (id) => api.post(`/order/pay/${id}`),
+  cancelOrder: (id) => api.post(`/order/cancel/${id}`),
+
+  // 优惠券相关
+  getClaimableCoupons: () => api.get('/coupon/claimable'),
+  claimCoupon: (couponId) => api.post(`/coupon/claim/${couponId}`),
+  getMyCoupons: (status) => {
+    // status 支持 'available'|'used'|'expired'，分别映射到后端 0/2/3
+    const map = { available: 0, used: 2, expired: 3 }
+    const s = typeof status === 'string' ? map[status] : status
+    return api.get('/coupon/my', { params: { status: s } })
+  },
+  getUsableCoupons: (orderAmount) => api.get('/coupon/usable', { params: { orderAmount } })
 }

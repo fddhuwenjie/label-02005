@@ -15,4 +15,7 @@ public interface ProductMapper {
      * @return 影响行数，0表示库存不足
      */
     int decreaseStock(@Param("id") Long id, @Param("quantity") Integer quantity);
+
+    /** 取消订单时回补库存与销量 */
+    int increaseStock(@Param("id") Long id, @Param("quantity") Integer quantity);
 }

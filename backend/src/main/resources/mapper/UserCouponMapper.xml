@@ -1,0 +1,92 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE mapper PUBLIC "-//mybatis.org//DTD Mapper 3.0//EN" "http://mybatis.org/dtd/mybatis-3-mapper.dtd">
+<mapper namespace="com.mall.mapper.UserCouponMapper">
+    <resultMap id="userCouponResultMap" type="UserCoupon">
+        <id property="id" column="id"/>
+        <result property="userId" column="user_id"/>
+        <result property="couponId" column="coupon_id"/>
+        <result property="status" column="status"/>
+        <result property="orderId" column="order_id"/>
+        <result property="receivedAt" column="received_at"/>
+        <result property="usedAt" column="used_at"/>
+        <association property="coupon" javaType="Coupon">
+            <id property="id" column="c_id"/>
+            <result property="name" column="c_name"/>
+            <result property="type" column="c_type"/>
+            <result property="value" column="c_value"/>
+            <result property="minAmount" column="c_min_amount"/>
+            <result property="totalCount" column="c_total_count"/>
+            <result property="issuedCount" column="c_issued_count"/>
+            <result property="receiveLimit" column="c_receive_limit"/>
+            <result property="distributeType" column="c_distribute_type"/>
+            <result property="startTime" column="c_start_time"/>
+            <result property="endTime" column="c_end_time"/>
+            <result property="status" column="c_status"/>
+        </association>
+    </resultMap>
+
+    <sql id="joinColumns">
+        uc.id, uc.user_id, uc.coupon_id, uc.status, uc.order_id, uc.received_at, uc.used_at,
+        c.id as c_id, c.name as c_name, c.type as c_type, c.value as c_value,
+        c.min_amount as c_min_amount, c.total_count as c_total_count,
+        c.issued_count as c_issued_count, c.receive_limit as c_receive_limit,
+        c.distribute_type as c_distribute_type, c.start_time as c_start_time,
+        c.end_time as c_end_time, c.status as c_status
+    </sql>
+
+    <select id="findById" resultMap="userCouponResultMap">
+        SELECT <include refid="joinColumns"/>
+        FROM user_coupon uc LEFT JOIN coupon c ON uc.coupon_id = c.id
+        WHERE uc.id = #{id}
+    </select>
+
+    <select id="findByUserId" resultMap="userCouponResultMap">
+        SELECT <include refid="joinColumns"/>
+        FROM user_coupon uc LEFT JOIN coupon c ON uc.coupon_id = c.id
+        WHERE uc.user_id = #{userId}
+        ORDER BY uc.received_at DESC
+    </select>
+
+    <select id="findByUserIdAndStatus" resultMap="userCouponResultMap">
+        SELECT <include refid="joinColumns"/>
+        FROM user_coupon uc LEFT JOIN coupon c ON uc.coupon_id = c.id
+        WHERE uc.user_id = #{userId} AND uc.status = #{status}
+        ORDER BY uc.received_at DESC
+    </select>
+
+    <select id="countByUserAndCoupon" resultType="int">
+        SELECT COUNT(*) FROM user_coupon WHERE user_id = #{userId} AND coupon_id = #{couponId}
+    </select>
+
+    <insert id="insert" useGeneratedKeys="true" keyProperty="id">
+        INSERT INTO user_coupon (user_id, coupon_id, status, received_at)
+        VALUES (#{userId}, #{couponId}, #{status}, NOW())
+    </insert>
+
+    <update id="updateStatusAndOrder">
+        UPDATE user_coupon
+        <set>
+            status = #{newStatus},
+            <choose>
+                <when test="newStatus == 0">order_id = NULL, used_at = NULL,</when>
+                <when test="newStatus == 2">order_id = #{orderId}, used_at = NOW(),</when>
+                <otherwise>order_id = #{orderId},</otherwise>
+            </choose>
+        </set>
+        WHERE id = #{id}
+          AND status = #{expectedStatus}
+    </update>
+
+    <select id="findByOrderId" resultMap="userCouponResultMap">
+        SELECT <include refid="joinColumns"/>
+        FROM user_coupon uc LEFT JOIN coupon c ON uc.coupon_id = c.id
+        WHERE uc.order_id = #{orderId}
+    </select>
+
+    <update id="markExpired">
+        UPDATE user_coupon uc
+        INNER JOIN coupon c ON uc.coupon_id = c.id
+        SET uc.status = 3
+        WHERE uc.status = 0 AND c.end_time &lt; NOW()
+    </update>
+</mapper>

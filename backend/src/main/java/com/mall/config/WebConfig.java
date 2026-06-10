@@ -25,7 +25,15 @@ public class WebConfig implements WebMvcConfigurer {
                         "/api/comment/delete/**", // 删除评论需要登录
                         "/api/user/info",     // 获取用户信息需要登录
                         "/api/user/logout",   // 退出登录需要登录
-                        "/api/user/update"    // 修改个人信息需要登录
+                        "/api/user/update",   // 修改个人信息需要登录
+                        "/api/coupon/claim/**",   // 用户领取优惠券需要登录
+                        "/api/coupon/my",         // 我的优惠券需要登录
+                        "/api/coupon/usable",     // 订单可用优惠券需要登录
+                        "/api/coupon/create",     // 创建优惠券（管理端）
+                        "/api/coupon/update",     // 更新优惠券（管理端）
+                        "/api/coupon/delete/**",  // 删除优惠券（管理端）
+                        "/api/coupon/toggle-status/**", // 启停（管理端）
+                        "/api/coupon/distribute"  // 手动发放（管理端）
                 );
     }
 }
