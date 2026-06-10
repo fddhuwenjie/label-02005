@@ -14,6 +14,7 @@
           <router-link to="/category">分类</router-link>
           <router-link to="/cart">购物车</router-link>
           <template v-if="user">
+            <router-link to="/coupons">优惠券</router-link>
             <router-link to="/orders">订单</router-link>
             <router-link to="/profile" class="user-name">{{ user.nickname }}</router-link>
             <a href="#" @click.prevent="handleLogout">退出</a>

@@ -16,6 +16,23 @@
             <span>库存: {{ product.stock }}</span>
             <span>已售: {{ product.sales }}件</span>
           </div>
+
+          <div v-if="availableCoupons.length" class="coupon-section">
+            <div class="coupon-label">🎫 领券</div>
+            <div class="coupon-list">
+              <div v-for="coupon in availableCoupons" :key="coupon.id"
+                   class="mini-coupon" :class="{ received: receivedMap[coupon.id] }"
+                   @click="receiveCoupon(coupon)">
+                <span class="mini-value">
+                  <template v-if="coupon.type === 1">¥{{ coupon.value }}</template>
+                  <template v-else>{{ (coupon.value * 10).toFixed(1) }}折</template>
+                </span>
+                <span class="mini-condition">满{{ coupon.minAmount }}可用</span>
+                <span class="mini-btn">{{ receivedMap[coupon.id] ? '已领' : '领取' }}</span>
+              </div>
+            </div>
+          </div>
+
           <div class="actions">
             <button class="btn btn-primary" @click="addToCart" :disabled="addingCart">
               {{ addingCart ? '添加中...' : '加入购物车' }}
@@ -59,6 +76,9 @@ const product = ref(null)
 const comments = ref([])
 const currentUserId = ref(null)
 const addingCart = ref(false)
+const availableCoupons = ref([])
+const receivedMap = ref({})
+const receivingCoupon = ref(false)
 
 /** 加载商品评论列表 */
 const loadComments = async () => {
@@ -80,7 +100,54 @@ const checkLogin = async () => {
   } catch (e) { /* 未登录 */ }
 }
 
-/** 页面初始化 */
+const loadAvailableCoupons = async () => {
+  try {
+    const res = await api.getAvailableCoupons()
+    if (res.data.code === 200) {
+      availableCoupons.value = res.data.data || []
+    }
+  } catch (e) { /* 加载失败不影响主流程 */ }
+}
+
+const loadReceivedStatus = async () => {
+  if (!currentUserId.value || !availableCoupons.value.length) return
+  const map = {}
+  for (const coupon of availableCoupons.value) {
+    try {
+      const res = await api.hasReceivedCoupon(coupon.id)
+      if (res.data.code === 200) {
+        map[coupon.id] = res.data.data
+      }
+    } catch (e) { /* ignore */ }
+  }
+  receivedMap.value = map
+}
+
+const receiveCoupon = async (coupon) => {
+  if (receivedMap.value[coupon.id]) {
+    toast.info('您已领取过该优惠券')
+    return
+  }
+  if (!currentUserId.value) {
+    toast.warning('请先登录')
+    return
+  }
+  receivingCoupon.value = true
+  try {
+    const res = await api.receiveCoupon(coupon.id)
+    if (res.data.code === 200) {
+      toast.success('领取成功')
+      receivedMap.value = { ...receivedMap.value, [coupon.id]: true }
+    } else {
+      toast.error(res.data.msg || '领取失败')
+    }
+  } catch (e) {
+    toast.error('领取失败，请重试')
+  } finally {
+    receivingCoupon.value = false
+  }
+}
+
 onMounted(async () => {
   try {
     const res = await api.getProductDetail(route.params.id)
@@ -94,6 +161,8 @@ onMounted(async () => {
   }
   await loadComments()
   await checkLogin()
+  await loadAvailableCoupons()
+  await loadReceivedStatus()
 })
 
 /** 加入购物车 */
@@ -143,6 +212,26 @@ const deleteComment = async (id) => {
 .price-row .original { color: #bbb; font-size: 16px; text-decoration: line-through; margin-left: 12px; }
 .desc { color: #666; line-height: 1.8; margin-bottom: 20px; font-size: 15px; }
 .meta { color: #999; font-size: 14px; display: flex; gap: 24px; margin-bottom: 28px; }
+.coupon-section { margin-bottom: 24px; padding: 16px 20px; background: #fff9f5; border-radius: 8px; }
+.coupon-label { font-size: 14px; color: #333; margin-bottom: 12px; font-weight: 500; }
+.coupon-list { display: flex; flex-wrap: wrap; gap: 10px; }
+.mini-coupon {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 12px;
+  background: #fff;
+  border: 1px dashed #ff5000;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.2s;
+  position: relative;
+}
+.mini-coupon:hover { background: #fff5f0; transform: translateY(-1px); }
+.mini-coupon.received { border-color: #ccc; cursor: default; opacity: 0.6; }
+.mini-coupon.received:hover { transform: none; background: #fff; }
+.mini-value { color: #ff5000; font-weight: bold; font-size: 14px; }
+.mini-condition { color: #666; font-size: 12px; }
+.mini-btn { color: #ff5000; font-size: 12px; margin-left: 4px; font-weight: 500; }
+.mini-coupon.received .mini-btn { color: #999; }
 .comments-section { padding: 28px; }
 .comments-section h3 { margin-bottom: 20px; font-size: 18px; color: #222; }
 .comment-item { padding: 18px 0; border-bottom: 1px solid #f5f5f5; }
